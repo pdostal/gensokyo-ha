@@ -11,7 +11,6 @@ from homeassistant.components.media_player import (
 )
 
 from custom_components.gensokyo_radio.const import (
-    ALBUM_ART_BASE_URL,
     DEFAULT_STREAM_URL,
     DOMAIN,
     SONG_DETAIL_BASE_URL,
@@ -79,8 +78,10 @@ def test_media_position(media_player):
 
 
 def test_entity_picture_url_built_correctly(media_player):
-    expected = f"{ALBUM_ART_BASE_URL}STAL-1002_06266feabc.jpg"
-    assert media_player.entity_picture == expected
+    assert (
+        media_player.entity_picture
+        == "https://cdn.gensokyoradio.net/images/albums/500/STAL-1002_06266feabc.jpg"
+    )
 
 
 def test_entity_picture_none_when_no_albumart(coordinator):

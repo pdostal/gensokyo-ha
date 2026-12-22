@@ -4,7 +4,7 @@ DOMAIN = "gensokyo_radio"
 PLATFORMS = ["media_player"]
 
 API_URL = "https://gensokyoradio.net/api/station/playing/"
-ALBUM_ART_BASE_URL = "https://gensokyoradio.net/images/albums/500/"
+ALBUM_ART_BASE_URL = "https://cdn.gensokyoradio.net/images/albums/500/"
 SONG_DETAIL_BASE_URL = "https://gensokyoradio.net/music/show/"
 DEFAULT_STREAM_URL = "https://stream.gensokyoradio.net/1/"
 
