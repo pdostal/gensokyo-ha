@@ -1,14 +1,15 @@
 """Tests for GensokyoRadioCoordinator."""
 from __future__ import annotations
 
+from datetime import datetime
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, call
-from datetime import datetime, timezone
 from aioresponses import aioresponses
 
 from custom_components.gensokyo_radio.const import (
     API_URL,
-    ERROR_RETRY_DELAY,
+    ERROR_RETRY_DELAYS,
     UPDATE_DELAY_AFTER_SONG,
 )
 from custom_components.gensokyo_radio.coordinator import GensokyoRadioCoordinator
@@ -51,24 +52,30 @@ async def test_schedules_next_poll_at_remaining_plus_2(hass, mock_api_response):
 
 
 @pytest.mark.asyncio
-async def test_api_error_schedules_retry_in_30s(hass):
-    """HTTP error triggers a retry after ERROR_RETRY_DELAY seconds."""
+async def test_api_error_schedules_retry_with_backoff(hass, mock_api_response):
+    """HTTP errors retry with 5/10/15/30s backoff and reset after success."""
     with aioresponses() as m:
-        m.get(API_URL, status=500)
+        for _ in range(5):
+            m.get(API_URL, status=500)
+        m.get(API_URL, payload=mock_api_response)
         with patch(
             "custom_components.gensokyo_radio.coordinator.async_call_later"
         ) as mock_call_later:
             coordinator = GensokyoRadioCoordinator(hass)
+            for _ in range(5):
+                await coordinator.async_refresh()
             await coordinator.async_refresh()
 
-    mock_call_later.assert_called_once()
-    _, args, _ = mock_call_later.mock_calls[0]
-    assert args[1] == ERROR_RETRY_DELAY
+    delays = [c.args[1] for c in mock_call_later.call_args_list]
+    assert delays[:5] == list(ERROR_RETRY_DELAYS) + [ERROR_RETRY_DELAYS[-1]]
+    assert delays[5] == (
+        mock_api_response["SONGTIMES"]["REMAINING"] + UPDATE_DELAY_AFTER_SONG
+    )
 
 
 @pytest.mark.asyncio
 async def test_network_error_schedules_retry(hass):
-    """Network/connection error also triggers a retry after ERROR_RETRY_DELAY."""
+    """Network/connection error also triggers a retry after the first backoff."""
     import aiohttp
 
     with aioresponses() as m:
@@ -81,7 +88,28 @@ async def test_network_error_schedules_retry(hass):
 
     mock_call_later.assert_called_once()
     _, args, _ = mock_call_later.mock_calls[0]
-    assert args[1] == ERROR_RETRY_DELAY
+    assert args[1] == ERROR_RETRY_DELAYS[0]
+
+
+@pytest.mark.asyncio
+async def test_placeholder_payload_schedules_retry(hass, mock_api_response):
+    """Placeholder API payload is rejected and backed off."""
+    bad = {
+        **mock_api_response,
+        "SONGINFO": {**mock_api_response["SONGINFO"], "TITLE": "Unknown"},
+    }
+    with aioresponses() as m:
+        m.get(API_URL, payload=bad)
+        with patch(
+            "custom_components.gensokyo_radio.coordinator.async_call_later"
+        ) as mock_call_later:
+            coordinator = GensokyoRadioCoordinator(hass)
+            await coordinator.async_refresh()
+
+    assert coordinator.last_update_success is False
+    mock_call_later.assert_called_once()
+    _, args, _ = mock_call_later.mock_calls[0]
+    assert args[1] == ERROR_RETRY_DELAYS[0]
 
 
 @pytest.mark.asyncio

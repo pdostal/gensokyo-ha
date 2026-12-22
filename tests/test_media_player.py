@@ -185,7 +185,7 @@ async def test_async_added_to_hass_stamps_position_on_boot(coordinator):
 
 @pytest.mark.asyncio
 async def test_song_change_fires_logbook_event(coordinator, hass):
-    from homeassistant.components.logbook import EVENT_LOGBOOK_ENTRY
+    from homeassistant.const import EVENT_LOGBOOK_ENTRY
 
     player = GensokyoRadioMediaPlayer(coordinator)
     player.hass = hass
